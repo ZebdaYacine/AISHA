@@ -1,4 +1,4 @@
-import { useState, memo, useRef, MouseEvent } from "react";
+import { useState, memo, useRef, type MouseEvent } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import ModalBuyProduct from "./ModalBuyProduct";
 import { FaRegHeart, FaHeart } from "react-icons/fa";

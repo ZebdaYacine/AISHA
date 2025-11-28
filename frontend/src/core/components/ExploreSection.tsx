@@ -4,7 +4,11 @@ const ExploreSection = () => {
       {/* Container */}
       <div className="w-full sm:w-3/4 flex flex-col sm:flex-row justify-center items-stretch sm:h-[700px] px-4">
         {/* Left Card */}
-        <div className="relative w-full sm:w-1/2 h-[300px] sm:h-full overflow-hidden shadow-lg group ">
+        <a
+          href="https://aisha.3utilities.com/category/fashion-textiles"
+          className="group relative block w-full sm:w-1/2 h-[300px] sm:h-full overflow-hidden shadow-lg transition-transform duration-300 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          aria-label="Explore our Caftan collection"
+        >
           <img
             src="/dist/aisha/attachments/EXPLORE CAFTAN.png"
             alt="Explore Caftan"
@@ -18,14 +22,18 @@ const ExploreSection = () => {
             <h2 className="text-3xl sm:text-4xl font-bold text-white drop-shadow-lg">
               Explore Our Caftan Collection
             </h2>
-            <button className="mt-4 px-6 py-2 bg-white text-black font-semibold rounded-full shadow hover:bg-gray-100 transition">
+            <span className="mt-4 inline-block px-6 py-2 bg-white text-black font-semibold rounded-full shadow transition group-hover:bg-gray-100">
               Shop Now
-            </button>
+            </span>
           </div>
-        </div>
+        </a>
 
         {/* Right Card */}
-        <div className="relative w-full sm:w-1/2 h-[300px] sm:h-full overflow-hidden shadow-lg group ">
+        <a
+          href="https://aisha.3utilities.com/category/home-decor"
+          className="group relative block w-full sm:w-1/2 h-[300px] sm:h-full overflow-hidden shadow-lg transition-transform duration-300 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          aria-label="Explore our Home Decor collection"
+        >
           <img
             src="/dist/aisha/attachments/EXPLORE HOME DECO.png"
             alt="Explore Home Deco"
@@ -39,11 +47,11 @@ const ExploreSection = () => {
             <h2 className="text-3xl sm:text-4xl font-bold text-white drop-shadow-lg">
               Explore Home Deco
             </h2>
-            <button className="mt-4 px-6 py-2 bg-white text-black font-semibold rounded-full shadow hover:bg-gray-100 transition">
+            <span className="mt-4 inline-block px-6 py-2 bg-white text-black font-semibold rounded-full shadow transition group-hover:bg-gray-100">
               Discover
-            </button>
+            </span>
           </div>
-        </div>
+        </a>
       </div>
     </div>
   );
