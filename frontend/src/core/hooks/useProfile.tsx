@@ -13,7 +13,7 @@ export function useProfileContext() {
 export function useCraftsContext() {
   const context = useContext(CraftsContext);
   if (!context) {
-    throw new Error("useCraftsContext must be used within a ProfileProvider");
+    throw new Error("useCraftsContext must be used within a CraftsProvider");
   }
   return context;
 }

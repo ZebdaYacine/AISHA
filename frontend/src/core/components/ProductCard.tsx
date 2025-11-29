@@ -1,8 +1,7 @@
 import { useState, memo, useRef, type MouseEvent } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import ModalBuyProduct from "./ModalBuyProduct";
 import { FaRegHeart, FaHeart } from "react-icons/fa";
-import { useAuth } from "../hooks/useAuth";
 
 interface ProductCardProps {
   id: string;
@@ -13,11 +12,12 @@ interface ProductCardProps {
   price: number;
   stock: number;
   isFavorite?: boolean;
+  onToggleFavorite?: (nextValue: boolean) => void;
   onBuy?: () => void;
   onEdit?: () => void;
-  onMore?: () => void;
-  dispalyFavorite?: boolean;
-  toggelMore?: boolean;
+  onToggleDescription?: () => void;
+  showFavorite?: boolean;
+  isDescriptionExpanded?: boolean;
   isClient?: boolean;
   onCardClick?: () => void;
   showActionButton?: boolean;
@@ -34,22 +34,21 @@ const ProductCard: React.FC<ProductCardProps> = memo(
     stock,
     onBuy,
     onEdit,
-    onMore,
-    toggelMore = false,
+    onToggleDescription,
+    isDescriptionExpanded = false,
     isClient = true,
-    dispalyFavorite = true,
+    showFavorite = true,
     isFavorite = false,
+    onToggleFavorite,
     onCardClick,
     showActionButton = true,
   }) => {
     const [isImageLoading, setIsImageLoading] = useState(true);
     const modalId = `modal_buy_${id}`;
 
-    const [isFavoriteRef, setisFav] = useState(isFavorite);
+    const [isFavoriteState, setIsFavoriteState] = useState(isFavorite);
 
-    const { isLoggedIn } = useAuth();
     const navigate = useNavigate();
-    const location = useLocation();
 
     const handleCardClick = () => {
       if (onCardClick) {
@@ -60,10 +59,6 @@ const ProductCard: React.FC<ProductCardProps> = memo(
     };
 
     const handleBuyClick = () => {
-      if (!isLoggedIn) {
-        navigate("/login", { state: { from: location.pathname } });
-        return;
-      }
       (document.getElementById(modalId) as HTMLDialogElement)?.showModal();
       if (onBuy) {
         onBuy();
@@ -77,7 +72,9 @@ const ProductCard: React.FC<ProductCardProps> = memo(
       setTimeout(() => {
         favoriteRef.current?.classList.remove("animate-ping");
       }, 1000);
-      setisFav(!isFavoriteRef);
+      const nextValue = !isFavoriteState;
+      setIsFavoriteState(nextValue);
+      onToggleFavorite?.(nextValue);
     };
 
     return (
@@ -103,10 +100,10 @@ const ProductCard: React.FC<ProductCardProps> = memo(
                 }`}
                 onLoad={() => setIsImageLoading(false)}
               />
-              {onBuy && dispalyFavorite && (
-                <div className="fixed  top-1 right-6 p-2  rounded-full   ">
+              {showFavorite && (
+                <div className="absolute top-3 right-3 p-2 rounded-full">
                   <span ref={favoriteRef}>
-                    {isFavoriteRef ? (
+                    {isFavoriteState ? (
                       <FaHeart
                         className="w-7 h-7 cursor-pointer text-red-500 transition-transform"
                         onClick={(event: MouseEvent) => {
@@ -135,7 +132,7 @@ const ProductCard: React.FC<ProductCardProps> = memo(
             <h2 className="card-title text-xl font-bold ">{title}</h2>
 
             {/* Short description only */}
-            {toggelMore ? (
+            {isDescriptionExpanded ? (
               <p className="text-gray-500">{description}</p>
             ) : (
               <p className="text-gray-500 line-clamp-2">
@@ -147,15 +144,15 @@ const ProductCard: React.FC<ProductCardProps> = memo(
             )}
 
             {/* Get more button */}
-            {onMore && (
+            {onToggleDescription && (
               <button
                 className="text-blue-600 text-sm hover:underline focus:outline-none"
                 onClick={(event) => {
                   event.stopPropagation();
-                  onMore();
+                  onToggleDescription();
                 }}
               >
-                {toggelMore ? "Show Less" : "Read More"}
+                {isDescriptionExpanded ? "Show Less" : "Read More"}
               </button>
             )}
 

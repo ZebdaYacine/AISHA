@@ -1,11 +1,7 @@
-import { useState, useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { db } from "../firebase/config";
-import { ref, push, set, update } from "firebase/database"; // Added update
-import Swal from "sweetalert2";
-import { useNavigate, useLocation } from "react-router-dom";
-
-const MySwal = Swal;
+import { push, ref, set, update } from "firebase/database"; // Added update
 
 interface ModalBuyProductProps {
   id: string;
@@ -24,51 +20,90 @@ const ModalBuyProduct: React.FC<ModalBuyProductProps> = ({
   onClose,
 }) => {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
   const [quantity, setQuantity] = useState(1);
   const [deliveryOption, setDeliveryOption] = useState("office"); // 'office' or 'home'
+  const [paymentMethod, setPaymentMethod] = useState<"cod" | "card">("cod");
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestPhone, setGuestPhone] = useState("");
+  const [guestAddress, setGuestAddress] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<
+    | { type: "error" | "success"; message: string }
+    | null
+  >(null);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
 
   const deliveryFee = deliveryOption === "home" ? 1000 : 0;
   const totalAmount = useMemo(() => {
     return product.price * quantity + deliveryFee;
   }, [product.price, quantity, deliveryFee]);
 
+  const resetForm = () => {
+    setQuantity(1);
+    setDeliveryOption("office");
+    setPaymentMethod("cod");
+    setGuestName("");
+    setGuestEmail("");
+    setGuestPhone("");
+    setGuestAddress("");
+  };
+
+  const closeModal = () => {
+    onClose?.();
+    dialogRef.current?.close();
+  };
+
+  const closeModalAfterDelay = () => {
+    setTimeout(() => {
+      resetForm();
+      setFeedback(null);
+      closeModal();
+    }, 1200);
+  };
+
+  const setErrorFeedback = (message: string) => {
+    setFeedback({ type: "error", message });
+  };
+
+  const handleCancel = () => {
+    resetForm();
+    setFeedback(null);
+    closeModal();
+  };
+
   const handlePurchase = async () => {
-    if (!user) {
-      await MySwal.fire({
-        icon: "warning",
-        title: "Login Required",
-        text: "Please sign in to purchase a product.",
-        confirmButtonText: "Go to Login",
-      });
-      if (onClose) {
-        onClose();
-      }
-      (document.getElementById(id) as HTMLDialogElement)?.close();
-      navigate("/login", { state: { from: location.pathname } });
-      return;
-    }
+    setFeedback(null);
+
     if (quantity > product.stock) {
-      MySwal.fire({
-        icon: "error",
-        title: "Out of Stock",
-        text: "The requested quantity exceeds the available stock.",
-      });
+      setErrorFeedback(
+        "The requested quantity exceeds the available stock."
+      );
       return;
     }
     if (quantity <= 0) {
-      MySwal.fire({
-        icon: "error",
-        title: "Invalid Quantity",
-        text: "Please enter a valid quantity.",
-      });
+      setErrorFeedback("Please enter a valid quantity.");
       return;
     }
 
+    if (!user) {
+      const emailValid = guestEmail.includes("@");
+      if (!guestName.trim() || !emailValid || !guestPhone.trim()) {
+        setErrorFeedback(
+          "Please provide your name, a valid email, and phone number."
+        );
+        return;
+      }
+      if (deliveryOption === "home" && !guestAddress.trim()) {
+        setErrorFeedback(
+          "Please provide a delivery address for home delivery."
+        );
+        return;
+      }
+    }
+
     const purchaseRequest = {
-      userId: user.uid,
+      userId: user?.uid ?? null,
       productId: product.id,
       productTitle: product.title,
       pricePerPiece: product.price,
@@ -76,51 +111,112 @@ const ModalBuyProduct: React.FC<ModalBuyProductProps> = ({
       deliveryOption: deliveryOption,
       totalAmount: totalAmount,
       time: new Date().toISOString(),
-      location: "worhouse aisha", 
-      status: "pending", 
+      location:
+        deliveryOption === "home"
+          ? guestAddress || "home delivery"
+          : "warehouse aicha",
+      status: "pending",
+      paymentMethod,
+      isGuest: !user,
+      guestInfo: !user
+        ? {
+            name: guestName.trim(),
+            email: guestEmail.trim(),
+            phone: guestPhone.trim(),
+            address: guestAddress.trim(),
+          }
+        : null,
     };
 
     setIsSubmitting(true);
     try {
-      const purchasesRef = ref(db, 'purchases');
+      const purchasesRef = ref(db, "purchases");
       const newPurchaseRef = push(purchasesRef);
       await set(newPurchaseRef, purchaseRequest);
 
       // Update product stock
       const productRef = ref(db, `products/${product.id}`);
-      await update(productRef, { stock: product.stock - quantity });
+      await update(productRef, {
+        stock: Math.max(product.stock - quantity, 0),
+      });
 
       console.log("Purchase request sent with key: ", newPurchaseRef.key);
-      MySwal.fire({
-        icon: "success",
-        title: "Purchase Successful!",
-        text: "Your purchase request has been sent successfully!",
+      setFeedback({
+        type: "success",
+        message: "Your purchase request has been sent successfully!",
       });
+      closeModalAfterDelay();
     } catch (error) {
       console.error("Error sending purchase request: ", error);
-      MySwal.fire({
-        icon: "error",
-        title: "Purchase Failed",
-        text: "Failed to send purchase request. Please try again.",
-      });
+      setErrorFeedback(
+        error instanceof Error
+          ? error.message
+          : "Failed to send purchase request. Please try again."
+      );
     } finally {
       setIsSubmitting(false);
     }
-
-    if (onClose) {
-      onClose();
-    }
-    (document.getElementById(id) as HTMLDialogElement)?.close();
   };
 
   return (
-    <dialog id={id} className="modal">
+    <dialog id={id} className="modal" ref={dialogRef}>
       <div className="modal-box">
         <h3 className="font-bold text-lg">Confirm Purchase: {product.title}</h3>
+
+        {feedback && (
+          <div
+            className={`alert ${
+              feedback.type === "error" ? "alert-error" : "alert-success"
+            } mt-4`}
+          >
+            <span>{feedback.message}</span>
+          </div>
+        )}
 
         <div className="py-4 space-y-4">
           <p><strong>Price per piece:</strong> {product.price} DZD</p>
           <p><strong>Stock available:</strong> {product.stock} pieces</p>
+
+          {!user && (
+            <div className="space-y-3">
+              <div className="form-control">
+                <label className="label">
+                  <span className="label-text">Full Name</span>
+                </label>
+                <input
+                  type="text"
+                  className="input input-bordered w-full"
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  placeholder="Your name"
+                />
+              </div>
+              <div className="form-control">
+                <label className="label">
+                  <span className="label-text">Email</span>
+                </label>
+                <input
+                  type="email"
+                  className="input input-bordered w-full"
+                  value={guestEmail}
+                  onChange={(e) => setGuestEmail(e.target.value)}
+                  placeholder="you@example.com"
+                />
+              </div>
+              <div className="form-control">
+                <label className="label">
+                  <span className="label-text">Phone</span>
+                </label>
+                <input
+                  type="tel"
+                  className="input input-bordered w-full"
+                  value={guestPhone}
+                  onChange={(e) => setGuestPhone(e.target.value)}
+                  placeholder="+213 ..."
+                />
+              </div>
+            </div>
+          )}
 
           {/* Quantity Input */}
           <div className="form-control">
@@ -168,6 +264,51 @@ const ModalBuyProduct: React.FC<ModalBuyProductProps> = ({
             </div>
           </div>
 
+          {deliveryOption === "home" && (
+            <div className="form-control">
+              <label className="label">
+                <span className="label-text">Delivery Address</span>
+              </label>
+              <textarea
+                className="textarea textarea-bordered w-full"
+                value={guestAddress}
+                onChange={(e) => setGuestAddress(e.target.value)}
+                placeholder="Street, city, postal code"
+              />
+            </div>
+          )}
+
+          {/* Payment method */}
+          <div className="form-control">
+            <label className="label">
+              <span className="label-text">Payment Method</span>
+            </label>
+            <div className="flex gap-4">
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="payment"
+                  className="radio"
+                  value="cod"
+                  checked={paymentMethod === "cod"}
+                  onChange={() => setPaymentMethod("cod")}
+                />
+                <span>Cash on Delivery</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="payment"
+                  className="radio"
+                  value="card"
+                  checked={paymentMethod === "card"}
+                  onChange={() => setPaymentMethod("card")}
+                />
+                <span>Card on Delivery</span>
+              </label>
+            </div>
+          </div>
+
           {/* Total Amount */}
           <div className="text-xl font-bold mt-4">
             Total: {totalAmount} DZD
@@ -183,7 +324,7 @@ const ModalBuyProduct: React.FC<ModalBuyProductProps> = ({
             {isSubmitting ? "Sending..." : "Confirm Purchase"}
           </button>
           <form method="dialog">
-            <button className="btn" onClick={onClose}>
+            <button className="btn" onClick={handleCancel}>
               Cancel
             </button>
           </form>

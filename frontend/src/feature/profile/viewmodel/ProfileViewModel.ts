@@ -1,114 +1,59 @@
-import { useEffect } from "react";
-import { ref, set, get } from "firebase/database";
+import { useCallback, useEffect } from "react";
 import { useAuth } from "../../../core/hooks/useAuth";
-import { db } from "../../../core/firebase/config";
 import {
   useCraftsContext,
   useProfileContext,
 } from "../../../core/hooks/useProfile";
 import type { CraftsmanInfo } from "../data/datasource/ProfileDtos";
-
-const UPLOAD_ENDPOINT = import.meta.env.PROD
-  ? import.meta.env.VITE_UPLOAD_ENDPOINT_PROD
-  : import.meta.env.VITE_UPLOAD_ENDPOINT_TEST;
-
-const fileToBase64 = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result;
-      if (typeof result !== "string") {
-        reject(new Error("Failed to convert file to base64"));
-        return;
-      }
-      const base64 = result.includes(",") ? result.split(",")[1] : result;
-      resolve(base64);
-    };
-    reader.onerror = () => {
-      reject(reader.error ?? new Error("Failed to read file"));
-    };
-    reader.readAsDataURL(file);
-  });
-};
-
-const uploadProofFile = async (file: File): Promise<string> => {
-  const fileData = await fileToBase64(file);
-
-  const response = await fetch(UPLOAD_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      file_data: fileData,
-      file_name: file.name,
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error(response.statusText);
-  }
-
-  const data = await response.json();
-  const uploadedPath = data?.url ?? data?.path;
-
-  if (!uploadedPath) {
-    throw new Error("Upload response missing image path");
-  }
-
-  return uploadedPath;
-};
+import { useMemo } from "react";
+import { ProfileUseCase } from "../domain/usecase/ProfileUseCase";
+import { ProfileRepositoryImpl } from "../data/repository/ProfileRepositoryImpl";
 
 export function useProfileViewModel() {
   const { user, isLoggedIn, loading } = useAuth();
   const { setProfileInfo, profileInfo } = useProfileContext();
   const { craftsmanInfo, setCraftsmanInfo } = useCraftsContext();
+  const useCase = useMemo(
+    () => new ProfileUseCase(new ProfileRepositoryImpl()),
+    []
+  );
 
-  const fetchUserData = async () => {
+  const fetchUserData = useCallback(async () => {
     if (!user) return;
     try {
-      const userRef = ref(db, "users/" + user.uid);
-      const snapshot = await get(userRef);
-
-      if (snapshot.exists()) {
-        const userData = snapshot.val();
-        const nameParts = user.displayName?.split(" ") || ["", ""];
-        setProfileInfo({
-          ...userData,
-          firstName: nameParts[0] || userData.firstName || "",
-          lastName: nameParts.slice(1).join(" ") || userData.lastName || "",
-        });
-        console.log("Fetched user data:", userData);
-      } else {
-        //
+      const userData = await useCase.fetchUserProfile(user.uid);
+      if (!userData) {
+        return;
       }
+      const nameParts = user.displayName?.split(" ") || ["", ""];
+      setProfileInfo({
+        ...userData,
+        firstName: nameParts[0] || userData.firstName || "",
+        lastName: nameParts.slice(1).join(" ") || userData.lastName || "",
+      });
+      console.log("Fetched user data:", userData);
     } catch (error) {
       console.error("Error fetching user data:", error);
     }
-  };
+  }, [setProfileInfo, useCase, user]);
 
-  const fetchCraftsmanData = async () => {
+  const fetchCraftsmanData = useCallback(async () => {
     if (!user) return;
     try {
-      const craftsmanRef = ref(db, "craftsman_requests/" + user.uid);
-      const snapshot = await get(craftsmanRef);
-
-      if (snapshot.exists()) {
-        const craftsmanData = snapshot.val();
+      const craftsmanData = await useCase.fetchCraftsmanProfile(user.uid);
+      if (craftsmanData) {
         setCraftsmanInfo(craftsmanData);
         console.log("Fetched craftsman data:", craftsmanData);
-      } else {
-        //
       }
     } catch (error) {
       console.error("Error fetching craftsman data:", error);
     }
-  };
+  }, [setCraftsmanInfo, useCase, user]);
 
   useEffect(() => {
     fetchUserData();
     fetchCraftsmanData();
-  }, [user]);
+  }, [fetchUserData, fetchCraftsmanData]);
 
   const saveProfile = async (): Promise<{
     success: boolean;
@@ -122,7 +67,7 @@ export function useProfileViewModel() {
         if (typeof craftsmanInfo.proof === "string") {
           proofValue = craftsmanInfo.proof;
         } else if (craftsmanInfo.proof instanceof File) {
-          proofValue = await uploadProofFile(craftsmanInfo.proof);
+          proofValue = await useCase.uploadProofFile(craftsmanInfo.proof);
         }
 
         console.log(craftsmanInfo.status);
@@ -134,13 +79,10 @@ export function useProfileViewModel() {
           // status: craftsmanInfo.status,
           status: "pending",
         };
-        await set(
-          ref(db, "craftsman_requests/" + user.uid),
-          updatedCraftsmanInfo
-        );
+        await useCase.saveCraftsmanProfile(user.uid, updatedCraftsmanInfo);
         setCraftsmanInfo(updatedCraftsmanInfo);
       }
-      await set(ref(db, "users/" + user.uid), profileInfo);
+      await useCase.saveUserProfile(user.uid, profileInfo);
       await fetchUserData();
       await fetchCraftsmanData();
       return { success: true, message: "Profile updated successfully!" };

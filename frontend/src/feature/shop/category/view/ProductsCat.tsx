@@ -65,7 +65,7 @@ function ProductsCat() {
               dimension={product.dimension}
               price={product.price}
               stock={product.stock}
-              dispalyFavorite={false}
+              showFavorite={false}
               showActionButton={false}
               onCardClick={() => navigate(`/product/${product.id}`)}
             />

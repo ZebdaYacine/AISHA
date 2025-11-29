@@ -304,17 +304,19 @@ const ProductDetailsPage: React.FC = () => {
                 "Buy Now"
               )}
             </button>
-            <button
-              className="btn btn-outline flex-grow"
-              onClick={handleAddToCart}
-              disabled={isAddingToCart || isBuyingNow}
-            >
-              {isAddingToCart ? (
-                <span className="loading loading-spinner"></span>
-              ) : (
-                "Add to Cart"
-              )}
-            </button>
+            {isLoggedIn && (
+              <button
+                className="btn btn-outline flex-grow"
+                onClick={handleAddToCart}
+                disabled={isAddingToCart || isBuyingNow}
+              >
+                {isAddingToCart ? (
+                  <span className="loading loading-spinner"></span>
+                ) : (
+                  "Add to Cart"
+                )}
+              </button>
+            )}
           </div>
         </div>
         {/* Product Gallery */}

@@ -1,6 +1,6 @@
 import Footer from "./core/components/Footer";
 import { AuthProvider } from "./core/state/AuthContext";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import RegisterPage from "./feature/RegisterPage";
 import LoginPage from "./feature/LoginPage";
 import HomePage from "./feature/HomePage";
@@ -17,6 +17,26 @@ import ThemeToggle from "./core/components/ThemeToggle";
 import UnderDevelopment from "./core/components/UnderDevelopment";
 import MissionPage from "./feature/mission/MissionPage";
 import ProductsCat from "./feature/shop/category/view/ProductsCat";
+import { useAuth } from "./core/hooks/useAuth";
+
+const RequireAuth = ({ children }: { children: JSX.Element }) => {
+  const { isLoggedIn, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-screen">
+        <span className="loading loading-spinner loading-lg"></span>
+      </div>
+    );
+  }
+
+  if (!isLoggedIn) {
+    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  }
+
+  return children;
+};
 
 export default function App() {
   return (
@@ -40,7 +60,14 @@ export default function App() {
                 />
                 <Route path="/my-store" element={<StorePage />} />
                 <Route path="/product/:id" element={<ProductDetailsPage />} />
-                <Route path="/cart" element={<CartPage />} />
+                <Route
+                  path="/cart"
+                  element={
+                    <RequireAuth>
+                      <CartPage />
+                    </RequireAuth>
+                  }
+                />
                 <Route path="/orders" element={<MyOrdersPage />} />
                 <Route path="/new" element={<UnderDevelopment />} />
                 <Route path="/artisan" element={<UnderDevelopment />} />

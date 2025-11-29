@@ -2,9 +2,8 @@ import { useState, useEffect } from "react";
 import { useSWRConfig } from "swr";
 import ImageDropzone from "../../../../core/components/ImageDropzone";
 import { useAuth } from "../../../../core/hooks/useAuth";
-import StoreViewModel, {
-  type Product,
-} from "../../viewmodel/StoreViewModel";
+import StoreViewModel from "../../viewmodel/StoreViewModel";
+import type { Product } from "../../../../core/types/product";
 import Swal from "sweetalert2";
 
 const MySwal = Swal;

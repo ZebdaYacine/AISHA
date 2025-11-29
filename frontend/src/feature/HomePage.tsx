@@ -1,68 +1,27 @@
 import { useState, useEffect, useRef } from "react";
-import { db } from "../core/firebase/config";
-import { ref, onValue } from "firebase/database";
-// import SlideSection from "../core/components/SlideSection";
-// import OurPhilosophySection from "../core/components/OurPhilosophySection";
 import FilterTabs from "../core/components/FilterTabs";
 import ProductCard from "../core/components/ProductCard";
 import { useAuth } from "../core/hooks/useAuth";
-import { useProfileContext } from "../core/state/profileContext";
+import { useProfileContext } from "../core/hooks/useProfile";
+import { useProducts } from "../core/hooks/useProducts";
 import WelcomeBanner from "../core/components/WelcomeBanner";
-import type { Product } from "./store/viewmodel/StoreViewModel";
-// import SlideSection from "../core/components/SlideSection";
+import type { Product } from "../core/types/product";
 import OurPhilosophySection from "../core/components/OurPhilosophySection";
 import ExploreSection from "../core/components/ExploreSection";
 
 export default function HomePage() {
   const { user } = useAuth();
   const { profileInfo } = useProfileContext();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [currentPage] = useState(1);
+  const { products, isLoading, error } = useProducts();
+  const currentPage = 1;
   const [expandedProducts, setExpandedProducts] = useState<string[]>([]);
   const heroVideoRef = useRef<HTMLVideoElement>(null);
 
-  const handleToggleMore = (id: string) => {
+  const handleToggleDescription = (id: string) => {
     setExpandedProducts((prev) =>
       prev.includes(id) ? prev.filter((pid) => pid !== id) : [...prev, id]
     );
   };
-
-  useEffect(() => {
-    const productsRef = ref(db, "products");
-    const unsubscribe = onValue(
-      productsRef,
-      (snapshot) => {
-        try {
-          const data = snapshot.val();
-          if (data) {
-            const productsList = Object.keys(data).map((key) => ({
-              id: key,
-              ...data[key],
-              dimension: data[key].dimension ?? "",
-              image: `${data[key].image}`,
-            }));
-            setProducts(productsList);
-          } else {
-            setProducts([]);
-          }
-        } catch (err) {
-          setError("Failed to parse products data.");
-          console.error(err);
-        } finally {
-          setIsLoading(false);
-        }
-      },
-      (err) => {
-        setError("Failed to fetch products.");
-        console.error(err);
-        setIsLoading(false);
-      }
-    );
-
-    return () => unsubscribe();
-  }, []);
 
   const ITEMS_PER_PAGE = 16;
   // const totalPages = Math.ceil(products.length / ITEMS_PER_PAGE);
@@ -79,6 +38,40 @@ export default function HomePage() {
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
   );
+
+  const renderProductGrid = (items: Product[]) => {
+    if (isLoading) {
+      return (
+        <div className="flex justify-center items-center h-64">
+          <span className="loading loading-spinner loading-lg"></span>
+        </div>
+      );
+    }
+
+    if (error) {
+      return <div className="text-center text-red-500">{error}</div>;
+    }
+
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+        {items.map((product) => (
+          <ProductCard
+            key={product.id}
+            id={product.id}
+            image={`${product.image}`}
+            title={product.title}
+            description={product.description}
+            dimension={product.dimension}
+            price={product.price}
+            stock={product.stock}
+            onToggleDescription={() => handleToggleDescription(product.id)}
+            isDescriptionExpanded={expandedProducts.includes(product.id)}
+            isClient={true}
+          />
+        ))}
+      </div>
+    );
+  };
 
   useEffect(() => {
     const videoEl = heroVideoRef.current;
@@ -146,32 +139,7 @@ export default function HomePage() {
       <FilterTabs />
 
       <div className="mt-20 w-3/4 mx-auto ">
-        {isLoading ? (
-          <div className="flex justify-center items-center h-64">
-            <span className="loading loading-spinner loading-lg"></span>
-          </div>
-        ) : error ? (
-          <div className="text-center text-red-500">{error}</div>
-        ) : (
-          <div className=" grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {paginatedProducts.slice(0, 8).map((product) => (
-              <ProductCard
-                key={product.id}
-                id={product.id}
-                image={`${product.image}`}
-                title={product.title}
-                description={product.description}
-                dimension={product.dimension}
-                price={product.price}
-                stock={product.stock}
-                onMore={() => handleToggleMore(product.id)}
-                toggelMore={expandedProducts.includes(product.id)}
-                onBuy={() => console.log(`Buy ${product.title}`)}
-                isClient={true}
-              />
-            ))}
-          </div>
-        )}
+        {renderProductGrid(paginatedProducts.slice(0, 8))}
       </div>
 
       <div className="mt-5 flex  flex-col flex-1 justify-center items-center w-full h-screen">
@@ -179,32 +147,7 @@ export default function HomePage() {
       </div>
 
       <div className="mt-20 w-3/4 mx-auto ">
-        {isLoading ? (
-          <div className="flex justify-center items-center h-64">
-            <span className="loading loading-spinner loading-lg"></span>
-          </div>
-        ) : error ? (
-          <div className="text-center text-red-500">{error}</div>
-        ) : (
-          <div className=" grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {paginatedProducts.slice(8, 12).map((product) => (
-              <ProductCard
-                key={product.id}
-                id={product.id}
-                image={`${product.image}`}
-                title={product.title}
-                description={product.description}
-                dimension={product.dimension}
-                price={product.price}
-                stock={product.stock}
-                onMore={() => handleToggleMore(product.id)}
-                toggelMore={expandedProducts.includes(product.id)}
-                onBuy={() => console.log(`Buy ${product.title}`)}
-                isClient={true}
-              />
-            ))}
-          </div>
-        )}
+        {renderProductGrid(paginatedProducts.slice(8, 12))}
       </div>
       <ExploreSection />
     </>

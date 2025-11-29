@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FcGoogle } from "react-icons/fc";
 import {
   signInWithGoogle,
@@ -22,23 +22,26 @@ export default function GoogleAuthButton({
 }: GoogleAuthButtonProps) {
   const [loading, setLoading] = useState(false);
 
-  const handleOutcome = (outcome: GoogleAuthOutcome) => {
-    switch (outcome.kind) {
-      case "success":
-        console.log("✅ Google auth success:", outcome.user);
-        onSuccess?.(outcome.user);
-        return;
-      case "error":
-        console.error("❌ Google auth error:", outcome.error);
-        onError?.(outcome.error.message || "Failed to sign in with Google");
-        return;
-      case "redirect":
-        console.log("🔄 Redirect flow started — awaiting Firebase callback");
-        return;
-      case "none":
-        return;
-    }
-  };
+  const handleOutcome = useCallback(
+    (outcome: GoogleAuthOutcome) => {
+      switch (outcome.kind) {
+        case "success":
+          console.log("✅ Google auth success:", outcome.user);
+          onSuccess?.(outcome.user);
+          return;
+        case "error":
+          console.error("❌ Google auth error:", outcome.error);
+          onError?.(outcome.error.message || "Failed to sign in with Google");
+          return;
+        case "redirect":
+          console.log("🔄 Redirect flow started — awaiting Firebase callback");
+          return;
+        case "none":
+          return;
+      }
+    },
+    [onError, onSuccess]
+  );
 
   // ✅ Handle redirect login result on mount
   useEffect(() => {
@@ -46,7 +49,7 @@ export default function GoogleAuthButton({
       console.error("❌ Redirect handler exception:", error);
       onError?.(error?.message ?? "Redirect login failed");
     });
-  }, [onError, onSuccess]);
+  }, [handleOutcome, onError]);
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
